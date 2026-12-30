@@ -37,7 +37,8 @@ self.addEventListener("fetch", function(e){
   if(e.request.mode === "navigate" && (at === "" || at === "index.html")){
     e.respondWith(keys().then(function(k){
       if(!k) return fetch(e.request);
-      return page(k).then(function(b){ return new Response(b, {headers:{"content-type":"text/html; charset=utf-8", "cache-control":"no-store"}}); },
+      return page(k).catch(function(){ KEYS = null; return keys().then(function(n){ if(!n) throw new Error("no key"); return page(n); }); })      /* the password may have been changed since this worker read it */
+        .then(function(b){ return new Response(b, {headers:{"content-type":"text/html; charset=utf-8", "cache-control":"no-store"}}); },
         /* the password has changed, or there is no connection: the door says which */
         function(){ return fetch(e.request); });
     }));

@@ -75,7 +75,10 @@ function fits(k){
 function enter(){
   return navigator.serviceWorker.register("sw.js", {scope:"./"}).then(function(r){
     return new Promise(function(ok){ var w = r.active || r.waiting || r.installing; if(r.active) return ok(); w.addEventListener("statechange", function(){ if(w.state === "activated") ok(); }); });
-  }).then(function(){ try{ localStorage.setItem(FLAG, "1"); }catch(e){} location.reload(); });
+  })
+    /* a worker still running from before holds the old password's key: it lets go of it, and reads the new one */
+    .then(function(){ return navigator.serviceWorker.getRegistration("./"); }).then(function(r){ [r && r.active, navigator.serviceWorker.controller].forEach(function(w){ if(w) w.postMessage("forget"); }); })
+  .then(function(){ try{ localStorage.setItem(FLAG, "1"); }catch(e){} location.reload(); });
 }
 function forget(){ try{ localStorage.removeItem(FLAG); }catch(e){} return store("readwrite", function(s){ return s.clear(); }).catch(function(){}); }
 $("eye").addEventListener("click", function(){ var on = $("pw").type === "password"; $("pw").type = on ? "text" : "password"; this.textContent = on ? "Hide" : "Show"; this.setAttribute("aria-pressed", String(on)); $("pw").focus(); });
@@ -85,7 +88,7 @@ $("f").addEventListener("submit", function(e){
   e.preventDefault(); if(!able) return;
   $("go").disabled = true; say.textContent = "Opening…";
   derive($("pw").value).then(function(k){ return fits(k).then(function(ok){
-    if(!ok){ $("go").disabled = false; say.textContent = "That isn't the password. It is five words; capitals and spaces don't matter."; $("pw").select(); return; }
+    if(!ok){ $("go").disabled = false; say.textContent = "That isn't the password. Check that every word is there, in order; capitals and spaces don't matter."; $("pw").select(); return; }
     return store("readwrite", function(s){ return s.put(k, "keys"); }).then(function(){ sessionStorage.removeItem(TRY); return enter(); });
   }); }).catch(function(){ $("go").disabled = false; say.textContent = "The archive couldn't be reached. Check the connection and try again."; });
 });
